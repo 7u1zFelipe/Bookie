@@ -70,11 +70,13 @@ fun ShelfScreen(
     model: BookieViewModel,
     books: List<Book>?,
     onAdd: () -> Unit,
+    onProfile: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
     val update by model.update.collectAsStateWithLifecycle()
     val order by model.order.collectAsStateWithLifecycle()
+    val profile by model.profile.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
     val syncProblem = sync is SyncState.Failed || sync is SyncState.NeedsConsent
     val hasUpdate = update is UpdateState.Available || update is UpdateState.Ready
@@ -101,9 +103,13 @@ fun ShelfScreen(
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
-                IconButton(onClick = model::openAccountDialog) {
+                IconButton(onClick = onProfile) {
                     BadgedBox(badge = { if (syncProblem) Badge(containerColor = Pink.Berry) }) {
-                        Icon(Icons.Rounded.AccountCircle, "Sua conta", tint = Pink.Berry)
+                        if (profile == null) {
+                            Icon(Icons.Rounded.AccountCircle, "Seu perfil", tint = Pink.Berry)
+                        } else {
+                            ProfilePicture(model, profile, 40.dp, description = "Seu perfil")
+                        }
                     }
                 }
                 IconButton(onClick = model::openUpdateDialog) {

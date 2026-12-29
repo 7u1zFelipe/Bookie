@@ -7,7 +7,9 @@ Uma estante de livros cor-de-rosa para Android.
 - **Comentários:** quantos quiser por livro, com data.
 - **Estante:** separe em Quero ler, Lendo e Lido.
 - **Por ano:** veja separados os livros lidos em 2026, 2025 e assim por diante.
-- **Conta Google (opcional):** guarda a estante no Drive da própria pessoa e a traz de volta em outro celular.
+- **Perfil:** nome e uma foto da galeria ou a sua bonequinha.
+- **Bonequinha:** monte uma personagem 2D escolhendo rosto, cabelo, roupas, sapatos, acessórios, cores, estampas e fundo.
+- **Conta Google (opcional):** guarda a estante e o perfil no Drive da própria pessoa e a traz de volta em outro celular.
 - **Atualizações:** o app avisa quando há versão nova e instala por cima, sem perder os livros.
 
 Sem login, os livros ficam salvos só no aparelho. Com login, vão também para uma pasta oculta do Drive que só o Bookie acessa. A busca usa a loja de livros da Apple (Brasil) e o Open Library, sem chave.
@@ -40,6 +42,15 @@ Precisa do JDK 17 e do Android SDK 36.
 ```
 
 A assinatura usa `keystore/bookie-release.jks` e `keystore.properties`, que não vão para o GitHub. **Guarde uma cópia dos dois:** sem essa chave, o Android recusa atualizações por cima do app instalado.
+
+## Criar peças para a bonequinha
+
+Os desenhos são feitos em código, na pasta `app/src/main/java/com/luizfelipe/bookie/avatar`:
+
+1. Desenhe a peça no arquivo da categoria (`Hair.kt`, `Clothes.kt`, `Extras.kt` ou `Body.kt`).
+2. Acrescente o nome dela à lista da parte, em `Avatar.kt`.
+
+Não troque os identificadores que já existem: eles estão salvos nos perfis das pessoas.
 
 ## Login com Google
 

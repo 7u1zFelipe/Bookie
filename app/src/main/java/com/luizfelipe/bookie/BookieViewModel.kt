@@ -13,6 +13,7 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.BookStore
 import com.luizfelipe.bookie.data.Comment
+import com.luizfelipe.bookie.data.Profile
 import com.luizfelipe.bookie.data.ReadingStatus
 import com.luizfelipe.bookie.data.ShelfOrder
 import com.luizfelipe.bookie.net.HttpStatusException
@@ -82,6 +83,10 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
         .map { it?.books }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    val profile: StateFlow<Profile?> = store.library
+        .map { it?.profile }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     private val account = GoogleAccount(application)
     private val syncMutex = Mutex()
 
@@ -93,9 +98,6 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
     /** Tela de permissão do Google que a interface precisa abrir. */
     private val _consent = MutableStateFlow<PendingIntent?>(null)
     val consent = _consent.asStateFlow()
-
-    private val _accountDialogOpen = MutableStateFlow(false)
-    val accountDialogOpen = _accountDialogOpen.asStateFlow()
 
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
@@ -204,12 +206,25 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
 
     // Conta
 
-    fun openAccountDialog() {
-        _accountDialogOpen.value = true
+    fun profilePhoto(profile: Profile?): File? =
+        profile?.photoId?.takeIf { profile.usePhoto }?.let(store::ownImage)
+
+    fun hasPhoto(profile: Profile?): Boolean = profile?.photoId?.let { store.ownImage(it).exists() } == true
+
+    fun updateProfile(transform: (Profile) -> Profile) {
+        viewModelScope.launch { store.updateProfile(transform) }
     }
 
-    fun closeAccountDialog() {
-        _accountDialogOpen.value = false
+    fun setPhoto(uri: Uri) {
+        viewModelScope.launch {
+            try {
+                store.importProfilePhoto(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("Bookie", "Foto ilegível", e)
+            }
+        }
     }
 
     fun signIn(email: String) {

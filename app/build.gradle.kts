@@ -14,7 +14,7 @@ if (localAppData != null && rootDir.path.any { it.code > 127 }) {
 }
 
 // No GitHub a versão vem do workflow; localmente vale o padrão abaixo.
-val appVersion = System.getenv("BOOKIE_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.0"
+val appVersion = System.getenv("BOOKIE_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.2.0"
 val versionParts = appVersion.split(".").map { it.toInt() }
 
 // Assinatura: variáveis de ambiente no GitHub, keystore.properties no computador.

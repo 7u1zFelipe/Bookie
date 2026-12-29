@@ -42,10 +42,21 @@ data class Book(
     )
 }
 
+/** Perfil da pessoa: a imagem é a bonequinha ou uma foto. */
+data class Profile(
+    val name: String = "",
+    val avatar: Map<String, String> = emptyMap(),
+    val photoId: String? = null,
+    val usePhoto: Boolean = false,
+    val updatedAt: Long = 0L,
+)
+
 data class Library(
     val books: List<Book> = emptyList(),
     /** Ids de livros e comentários apagados e quando, para não voltarem ao sincronizar. */
     val deleted: Map<String, Long> = emptyMap(),
+    /** Nulo enquanto a pessoa não personalizou nada. */
+    val profile: Profile? = null,
 )
 
 object BookJson {
@@ -53,6 +64,7 @@ object BookJson {
         .put("version", 2)
         .put("books", JSONArray().apply { library.books.forEach { put(encodeBook(it)) } })
         .put("deleted", JSONObject().apply { library.deleted.forEach { (id, time) -> put(id, time) } })
+        .putOpt("profile", library.profile?.let(::encodeProfile))
         .toString()
 
     fun decode(json: String): Library {
@@ -62,6 +74,25 @@ object BookJson {
         return Library(
             books = List(array.length()) { decodeBook(array.getJSONObject(it)) },
             deleted = deleted.keys().asSequence().associateWith { deleted.getLong(it) },
+            profile = root.optJSONObject("profile")?.let(::decodeProfile),
+        )
+    }
+
+    private fun encodeProfile(profile: Profile) = JSONObject()
+        .put("name", profile.name)
+        .put("avatar", JSONObject().apply { profile.avatar.forEach { (key, value) -> put(key, value) } })
+        .putOpt("photoId", profile.photoId)
+        .put("usePhoto", profile.usePhoto)
+        .put("updatedAt", profile.updatedAt)
+
+    private fun decodeProfile(json: JSONObject): Profile {
+        val avatar = json.optJSONObject("avatar") ?: JSONObject()
+        return Profile(
+            name = json.optString("name"),
+            avatar = avatar.keys().asSequence().associateWith { avatar.getString(it) },
+            photoId = json.optString("photoId").ifBlank { null },
+            usePhoto = json.optBoolean("usePhoto"),
+            updatedAt = json.optLong("updatedAt"),
         )
     }
 

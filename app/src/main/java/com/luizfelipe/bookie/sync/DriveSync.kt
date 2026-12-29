@@ -23,6 +23,7 @@ class DriveSync(private val drive: Drive, private val store: BookStore) {
 
         // As capas vão antes, para a estante na nuvem nunca apontar para uma que falta.
         syncOwnCovers(files, merged)
+        syncPhoto(files, merged.profile?.photoId)
 
         val shared = merged.withoutLocalPaths()
         if (saved.isEmpty()) {
@@ -48,9 +49,21 @@ class DriveSync(private val drive: Drive, private val store: BookStore) {
         remote.filterKeys { it !in current && it in library.deleted }.values.forEach { drive.delete(it.id) }
     }
 
+    private suspend fun syncPhoto(files: List<DriveFile>, photoId: String?) {
+        val saved = files.filter { it.name.startsWith(PHOTO) }
+        val current = saved.find { it.name == PHOTO + photoId }
+        if (photoId != null) {
+            val local = store.ownImage(photoId)
+            if (current == null && local.exists()) drive.create(PHOTO + photoId, "image/jpeg", local.readBytes())
+            if (current != null && !local.exists()) store.saveOwnImage(photoId, drive.read(current.id))
+        }
+        saved.filter { it != current }.forEach { drive.delete(it.id) }
+    }
+
     private companion object {
         const val LIBRARY = "library.json"
         const val COVER = "cover-"
+        const val PHOTO = "photo-"
         const val JSON = "application/json"
     }
 }
