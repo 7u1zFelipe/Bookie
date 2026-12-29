@@ -47,6 +47,13 @@ class BookieTest {
     }
 
     @Test
+    fun `titulo exato dispensa livros sem relacao mas erro de digitacao nao`() {
+        val books = listOf(found("É assim que acaba", "Colleen Hoover"), found("O que é o Brasil?", "Roberto DaMatta"))
+        assertEquals(1, BookSearch.rank("é assim que acaba", books).size)
+        assertEquals(2, BookSearch.rank("é assim que akaba", books).size)
+    }
+
+    @Test
     fun `titulo com autor na busca encontra o livro certo`() {
         val ranked = BookSearch.rank(
             "verity colleen hoover",

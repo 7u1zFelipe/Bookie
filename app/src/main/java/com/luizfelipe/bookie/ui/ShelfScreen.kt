@@ -114,7 +114,7 @@ fun ShelfScreen(
         if (!books.isNullOrEmpty()) {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
-                icon = { Icon(Icons.Rounded.Add, null) },
+                icon = { Icon(Icons.Rounded.Add, "Adicionar livro") },
                 text = { Text("Adicionar livro") },
                 containerColor = Pink.Berry,
                 contentColor = Pink.Milk,

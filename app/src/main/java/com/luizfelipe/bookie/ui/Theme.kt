@@ -1,11 +1,13 @@
 package com.luizfelipe.bookie.ui
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -98,6 +100,8 @@ fun BookieTheme(content: @Composable () -> Unit) {
             large = RoundedCornerShape(24.dp),
             extraLarge = RoundedCornerShape(30.dp),
         ),
-        content = content,
-    )
+    ) {
+        // Sem um Surface em volta, o texto sairia preto.
+        CompositionLocalProvider(LocalContentColor provides Pink.Plum, content = content)
+    }
 }

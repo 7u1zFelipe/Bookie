@@ -134,11 +134,15 @@ object BookSearch {
         val words = wanted.split(" ").filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
 
+        fun matched(book: FoundBook): Double {
+            val candidates = normalize("${book.title} ${book.author}").split(" ")
+            return words.count { word -> candidates.any { it.startsWith(word) } }.toDouble() / words.size
+        }
+
         fun score(book: FoundBook): Double {
             val title = normalize(book.title)
             val everything = "$title ${normalize(book.author)}"
-            val hits = words.count { word -> everything.split(" ").any { it.startsWith(word) } }
-            var score = 10.0 * hits / words.size
+            var score = 10.0 * matched(book)
             if (title == wanted || everything == wanted) {
                 score += 20
             } else if (title.startsWith(wanted)) {
@@ -151,7 +155,11 @@ object BookSearch {
             return score
         }
 
-        return books
+        // Achou o título exato: dispensa os que só têm uma ou outra palavra em comum.
+        // Sem título exato pode ser erro de digitação, então mostra tudo.
+        val relevant = if (books.any { isExact(query, it) }) books.filter { matched(it) > 0.5 } else books
+
+        return relevant
             .map { it to score(it) }
             .sortedByDescending { it.second }
             .map { it.first }
