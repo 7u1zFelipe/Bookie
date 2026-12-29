@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.luizfelipe.bookie.BookieViewModel
@@ -49,6 +50,7 @@ import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.Comment
 import com.luizfelipe.bookie.data.ReadingStatus
 import java.text.DateFormat
+import java.time.Year
 import java.util.Date
 import java.util.Locale
 
@@ -58,6 +60,7 @@ fun BookScreen(model: BookieViewModel, book: Book, onBack: () -> Unit) {
     var draft by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<Comment?>(null) }
     var deleting by remember { mutableStateOf<Comment?>(null) }
+    var editingYear by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
 
     Column(
@@ -107,12 +110,19 @@ fun BookScreen(model: BookieViewModel, book: Book, onBack: () -> Unit) {
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ReadingStatus.entries.forEach { status ->
                 PinkChip(status.label, selected = book.status == status) {
-                    model.updateBook(book.id) { it.copy(status = status) }
+                    model.setStatus(book.id, status)
                 }
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        if (book.status == ReadingStatus.READ) {
+            TextButton(onClick = { editingYear = true }) {
+                Text(book.readYear?.let { "Lido em $it" } ?: "Em que ano você leu?")
+                Icon(Icons.Rounded.Edit, "Trocar ano", Modifier.padding(start = 6.dp).size(16.dp))
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
         HeartsInput(book.rating, onChange = { rating -> model.updateBook(book.id) { it.copy(rating = rating) } })
         Text(
             if (book.rating == 0f) "Toque nos corações para dar sua nota" else ratingText(book.rating),
@@ -179,6 +189,12 @@ fun BookScreen(model: BookieViewModel, book: Book, onBack: () -> Unit) {
             deleting = null
         }
     }
+    if (editingYear) {
+        YearDialog(book.readYear ?: Year.now().value, onDismiss = { editingYear = false }) { year ->
+            model.updateBook(book.id) { it.copy(readYear = year) }
+            editingYear = false
+        }
+    }
     editing?.let { comment ->
         EditDialog(comment, onDismiss = { editing = null }) {
             model.saveComment(book.id, comment.id, it)
@@ -231,6 +247,27 @@ private fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(message) },
         confirmButton = { Button(onClick = onConfirm) { Text(confirm) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun YearDialog(initial: Int, onDismiss: () -> Unit, onSave: (Int) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial.toString()) }
+    val year = text.toIntOrNull()?.takeIf { it in 1900..Year.now().value }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Lido em que ano?") },
+        text = {
+            OutlinedTextField(
+                text, { value -> text = value.filter { it.isDigit() }.take(4) },
+                label = { Text("Ano") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        },
+        confirmButton = { Button(onClick = { year?.let(onSave) }, enabled = year != null) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }

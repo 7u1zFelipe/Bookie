@@ -5,6 +5,8 @@ import com.luizfelipe.bookie.data.BookJson
 import com.luizfelipe.bookie.data.Comment
 import com.luizfelipe.bookie.data.Library
 import com.luizfelipe.bookie.data.ReadingStatus
+import com.luizfelipe.bookie.data.ShelfOrder
+import com.luizfelipe.bookie.data.group
 import com.luizfelipe.bookie.search.BookSearch
 import com.luizfelipe.bookie.search.FoundBook
 import com.luizfelipe.bookie.search.bookKey
@@ -25,7 +27,7 @@ class BookieTest {
             Book(
                 id = "1", title = "Torto \"arado\"", author = "Itamar", coverUrl = "https://x/y.jpg",
                 coverPath = "covers/1.jpg", status = ReadingStatus.READ, rating = 4.5f,
-                comments = listOf(Comment("c", "Chorei\nmuito 💗", 123L)), addedAt = 99L,
+                comments = listOf(Comment("c", "Chorei\nmuito 💗", 123L)), addedAt = 99L, readYear = 2026,
             ),
             Book(id = "2", title = "Sem nada", author = ""),
         )
@@ -53,6 +55,28 @@ class BookieTest {
         val books = listOf(found("É assim que acaba", "Colleen Hoover"), found("O que é o Brasil?", "Roberto DaMatta"))
         assertEquals(1, BookSearch.rank("é assim que acaba", books).size)
         assertEquals(2, BookSearch.rank("é assim que akaba", books).size)
+    }
+
+    @Test
+    fun `separa os lidos por ano`() {
+        fun book(id: String, status: ReadingStatus, read: Int?) = Book(id, id, "", status = status, readYear = read)
+        val books = listOf(
+            book("a", ReadingStatus.WANT, null), book("b", ReadingStatus.READ, 2025),
+            book("c", ReadingStatus.READ, 2026), book("d", ReadingStatus.READ, null), book("e", ReadingStatus.READ, 2025),
+        )
+        assertEquals(
+            listOf("Lidos em 2026" to 1, "Lidos em 2025" to 2, "Lidos sem ano" to 1, "Ainda não lidos" to 1),
+            ShelfOrder.READ_YEAR.group(books).map { it.title to it.books.size },
+        )
+        assertEquals(books, ShelfOrder.ADDED.group(books).single().books)
+    }
+
+    @Test
+    fun `marcar como lido assume o ano atual sem trocar o ja escolhido`() {
+        val book = Book("a", "A", "")
+        assertEquals(2026, book.withStatus(ReadingStatus.READ, 2026).readYear)
+        assertEquals(2020, book.copy(readYear = 2020).withStatus(ReadingStatus.READ, 2026).readYear)
+        assertNull(book.withStatus(ReadingStatus.READING, 2026).readYear)
     }
 
     @Test

@@ -2,8 +2,10 @@ package com.luizfelipe.bookie
 
 import android.app.Application
 import android.app.PendingIntent
+import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.common.api.ApiException
@@ -11,6 +13,8 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.BookStore
 import com.luizfelipe.bookie.data.Comment
+import com.luizfelipe.bookie.data.ReadingStatus
+import com.luizfelipe.bookie.data.ShelfOrder
 import com.luizfelipe.bookie.net.HttpStatusException
 import com.luizfelipe.bookie.search.BookSearch
 import com.luizfelipe.bookie.search.FoundBook
@@ -22,6 +26,7 @@ import com.luizfelipe.bookie.update.Release
 import com.luizfelipe.bookie.update.Updater
 import java.io.File
 import java.io.IOException
+import java.time.Year
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -65,6 +70,12 @@ sealed interface UpdateState {
 class BookieViewModel(application: Application) : AndroidViewModel(application) {
     private val store = BookStore(application)
     private val coverMutex = Mutex()
+
+    private val settings = application.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val _order = MutableStateFlow(
+        ShelfOrder.entries.find { it.name == settings.getString("order", null) } ?: ShelfOrder.ADDED
+    )
+    val order = _order.asStateFlow()
     val updater = Updater(application)
 
     val books: StateFlow<List<Book>?> = store.library
@@ -156,6 +167,14 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateBook(id: String, transform: (Book) -> Book) {
         viewModelScope.launch { store.update(id, transform) }
+    }
+
+    fun setStatus(id: String, status: ReadingStatus) =
+        updateBook(id) { it.withStatus(status, Year.now().value) }
+
+    fun setOrder(order: ShelfOrder) {
+        _order.value = order
+        settings.edit { putString("order", order.name) }
     }
 
     fun removeBook(id: String) {

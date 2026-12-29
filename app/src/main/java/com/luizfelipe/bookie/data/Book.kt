@@ -32,7 +32,15 @@ data class Book(
     val updatedAt: Long = addedAt,
     /** A capa veio da galeria, então não dá para baixar de novo por uma URL. */
     val ownCover: Boolean = false,
-)
+    /** Ano em que a pessoa terminou de ler. */
+    val readYear: Int? = null,
+) {
+    /** Ao marcar como lido, assume o ano atual; dá para trocar depois. */
+    fun withStatus(new: ReadingStatus, currentYear: Int): Book = copy(
+        status = new,
+        readYear = if (new == ReadingStatus.READ) readYear ?: currentYear else readYear,
+    )
+}
 
 data class Library(
     val books: List<Book> = emptyList(),
@@ -68,6 +76,7 @@ object BookJson {
         .put("addedAt", book.addedAt)
         .put("updatedAt", book.updatedAt)
         .put("ownCover", book.ownCover)
+        .putOpt("readYear", book.readYear)
         .put(
             "comments",
             JSONArray().apply {
@@ -97,6 +106,7 @@ object BookJson {
             addedAt = json.optLong("addedAt"),
             updatedAt = json.optLong("updatedAt", json.optLong("addedAt")),
             ownCover = json.optBoolean("ownCover", json.optString("coverPath").startsWith("my_covers/")),
+            readYear = json.optInt("readYear").takeIf { it > 0 },
             comments = List(comments.length()) {
                 val item = comments.getJSONObject(it)
                 val created = item.optLong("createdAt")

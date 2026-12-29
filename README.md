@@ -6,6 +6,7 @@ Uma estante de livros cor-de-rosa para Android.
 - **Notas:** de meio a cinco corações.
 - **Comentários:** quantos quiser por livro, com data.
 - **Estante:** separe em Quero ler, Lendo e Lido.
+- **Por ano:** veja separados os livros lidos em 2026, 2025 e assim por diante.
 - **Conta Google (opcional):** guarda a estante no Drive da própria pessoa e a traz de volta em outro celular.
 - **Atualizações:** o app avisa quando há versão nova e instala por cima, sem perder os livros.
 

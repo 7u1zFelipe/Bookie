@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,10 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -35,14 +40,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +61,9 @@ import com.luizfelipe.bookie.SyncState
 import com.luizfelipe.bookie.UpdateState
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.ReadingStatus
+import com.luizfelipe.bookie.data.ShelfGroup
+import com.luizfelipe.bookie.data.ShelfOrder
+import com.luizfelipe.bookie.data.group
 
 @Composable
 fun ShelfScreen(
@@ -62,6 +74,7 @@ fun ShelfScreen(
 ) {
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
     val update by model.update.collectAsStateWithLifecycle()
+    val order by model.order.collectAsStateWithLifecycle()
     val sync by model.sync.collectAsStateWithLifecycle()
     val syncProblem = sync is SyncState.Failed || sync is SyncState.NeedsConsent
     val hasUpdate = update is UpdateState.Available || update is UpdateState.Ready
@@ -106,6 +119,7 @@ fun ShelfScreen(
                 else -> {
                     val visible = if (filter == null) books else books.filter { it.status == filter }
                     Filters(books, filter) { filter = it }
+                    OrderMenu(order, model::setOrder)
                     if (visible.isEmpty()) {
                         Text(
                             "Nenhum livro marcado como “${filter?.label}” ainda.",
@@ -115,7 +129,7 @@ fun ShelfScreen(
                             modifier = Modifier.fillMaxWidth().padding(32.dp),
                         )
                     } else {
-                        BookGrid(model, visible, onOpen)
+                        BookGrid(model, order.group(visible), onOpen)
                     }
                 }
             }
@@ -152,6 +166,31 @@ private fun Filters(books: List<Book>, selected: ReadingStatus?, onSelect: (Read
 }
 
 @Composable
+private fun OrderMenu(order: ShelfOrder, onSelect: (ShelfOrder) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.padding(start = 8.dp)) {
+        TextButton(onClick = { open = true }) {
+            Text("Organizar: ${order.label}", style = MaterialTheme.typography.labelMedium)
+            Icon(Icons.Rounded.ArrowDropDown, null)
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Pink.Milk) {
+            ShelfOrder.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label, style = MaterialTheme.typography.bodyLarge) },
+                    trailingIcon = {
+                        if (option == order) Icon(Icons.Rounded.Check, "Selecionado", tint = Pink.Berry)
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun PinkChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
@@ -173,7 +212,7 @@ fun PinkChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BookGrid(model: BookieViewModel, books: List<Book>, onOpen: (String) -> Unit) {
+private fun BookGrid(model: BookieViewModel, groups: List<ShelfGroup>, onOpen: (String) -> Unit) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(100.dp),
@@ -182,25 +221,43 @@ private fun BookGrid(model: BookieViewModel, books: List<Book>, onOpen: (String)
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(books, key = { it.id }) { book ->
-            Column(
-                Modifier
-                    .animateItem()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClickLabel = "Abrir livro") { onOpen(book.id) },
-            ) {
-                Cover(model.coverModel(book), book.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
-                Text(
-                    book.title,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
-                )
-                if (book.rating > 0f) {
-                    Hearts(book.rating, 16.dp)
-                } else {
-                    Text(book.status.label, style = MaterialTheme.typography.bodySmall, color = Pink.Mauve)
+        groups.forEach { group ->
+            group.title?.let { title ->
+                item(key = "ano:$title", span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        Modifier.animateItem().fillMaxWidth().padding(top = 4.dp).semantics(mergeDescendants = true) { heading() },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = Pink.Berry)
+                        Text(
+                            if (group.books.size == 1) "1 livro" else "${group.books.size} livros",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Pink.Mauve,
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
+                }
+            }
+            items(group.books, key = { it.id }) { book ->
+                Column(
+                    Modifier
+                        .animateItem()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClickLabel = "Abrir livro") { onOpen(book.id) },
+                ) {
+                    Cover(model.coverModel(book), book.title, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+                    Text(
+                        book.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 7.dp, bottom = 2.dp),
+                    )
+                    if (book.rating > 0f) {
+                        Hearts(book.rating, 16.dp)
+                    } else {
+                        Text(book.status.label, style = MaterialTheme.typography.bodySmall, color = Pink.Mauve)
+                    }
                 }
             }
         }
