@@ -49,3 +49,7 @@ O login depende de um projeto no [Google Cloud](https://console.cloud.google.com
 - SHA-1: `24:9B:B1:2C:91:FC:74:51:BB:37:2F:00:67:DF:03:11:87:B5:E3:3C`
 
 O Google reconhece o app por esses dois dados, então não há chave nem senha no código.
+
+## Privacidade
+
+Veja a [política de privacidade](PRIVACIDADE.md).
