@@ -1,14 +1,23 @@
 package com.luizfelipe.bookie
 
 import android.app.Application
+import android.app.PendingIntent
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.BookStore
 import com.luizfelipe.bookie.data.Comment
+import com.luizfelipe.bookie.net.HttpStatusException
 import com.luizfelipe.bookie.search.BookSearch
 import com.luizfelipe.bookie.search.FoundBook
+import com.luizfelipe.bookie.sync.Access
+import com.luizfelipe.bookie.sync.Drive
+import com.luizfelipe.bookie.sync.DriveSync
+import com.luizfelipe.bookie.sync.GoogleAccount
 import com.luizfelipe.bookie.update.Release
 import com.luizfelipe.bookie.update.Updater
 import java.io.File
@@ -18,8 +27,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +42,14 @@ sealed interface SearchState {
     data object Loading : SearchState
     data object Failed : SearchState
     data class Results(val books: List<FoundBook>) : SearchState
+}
+
+sealed interface SyncState {
+    data object SignedOut : SyncState
+    data class Syncing(val email: String) : SyncState
+    data class Synced(val email: String) : SyncState
+    data class NeedsConsent(val email: String) : SyncState
+    data class Failed(val email: String, val refused: Boolean = false) : SyncState
 }
 
 sealed interface UpdateState {
@@ -46,7 +67,24 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
     private val coverMutex = Mutex()
     val updater = Updater(application)
 
-    val books: StateFlow<List<Book>?> = store.books
+    val books: StateFlow<List<Book>?> = store.library
+        .map { it?.books }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val account = GoogleAccount(application)
+    private val syncMutex = Mutex()
+
+    private val _sync = MutableStateFlow<SyncState>(
+        account.email?.let { SyncState.Syncing(it) } ?: SyncState.SignedOut
+    )
+    val sync = _sync.asStateFlow()
+
+    /** Tela de permissão do Google que a interface precisa abrir. */
+    private val _consent = MutableStateFlow<PendingIntent?>(null)
+    val consent = _consent.asStateFlow()
+
+    private val _accountDialogOpen = MutableStateFlow(false)
+    val accountDialogOpen = _accountDialogOpen.asStateFlow()
 
     private val _query = MutableStateFlow("")
     val query = _query.asStateFlow()
@@ -64,7 +102,15 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             store.load()
-            saveCovers()
+            launch { saveCovers() }
+            account.email?.let { syncNow(it, askConsent = false) }
+        }
+        viewModelScope.launch {
+            store.edits.collectLatest {
+                delay(2_000)
+                // Em outra corrotina, para uma nova edição não cortar um envio no meio.
+                viewModelScope.launch { account.email?.let { syncNow(it, askConsent = false) } }
+            }
         }
         checkForUpdate(silent = true)
     }
@@ -97,7 +143,7 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
             if (cover != null) {
                 try {
                     val path = store.importCover(cover)
-                    store.update(id) { it.copy(coverPath = path) }
+                    store.update(id) { it.copy(coverPath = path, ownCover = true) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -124,15 +170,91 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
                 val comment = Comment(UUID.randomUUID().toString(), clean, System.currentTimeMillis())
                 book.copy(comments = listOf(comment) + book.comments)
             } else {
-                book.copy(comments = book.comments.map { if (it.id == commentId) it.copy(text = clean) else it })
+                book.copy(comments = book.comments.map { 
+                    if (it.id == commentId) it.copy(text = clean, updatedAt = System.currentTimeMillis()) else it
+                 })
             }
         }
     }
 
-    fun removeComment(bookId: String, commentId: String) =
-        updateBook(bookId) { book -> book.copy(comments = book.comments.filterNot { it.id == commentId }) }
+    fun removeComment(bookId: String, commentId: String) {
+        viewModelScope.launch { store.removeComment(bookId, commentId) }
+    }
 
     private suspend fun saveCovers() = coverMutex.withLock { store.downloadMissingCovers() }
+
+    // Conta
+
+    fun openAccountDialog() {
+        _accountDialogOpen.value = true
+    }
+
+    fun closeAccountDialog() {
+        _accountDialogOpen.value = false
+    }
+
+    fun signIn(email: String) {
+        viewModelScope.launch { syncNow(email, askConsent = true) }
+    }
+
+    fun consentOpened() {
+        _consent.value = null
+    }
+
+    fun consentFinished(granted: Boolean) {
+        val email = (_sync.value as? SyncState.NeedsConsent)?.email ?: return
+        if (granted) {
+            viewModelScope.launch { syncNow(email, askConsent = false) }
+        } else if (account.email == null) {
+            _sync.value = SyncState.SignedOut
+        }
+    }
+
+    /** Sai da conta sem apagar nada, nem no aparelho nem no Drive. */
+    fun signOut() {
+        account.email = null
+        _sync.value = SyncState.SignedOut
+    }
+
+    private suspend fun syncNow(email: String, askConsent: Boolean) {
+        syncMutex.withLock {
+            _sync.value = SyncState.Syncing(email)
+            val result = try {
+                when (val access = account.authorize(email)) {
+                    is Access.Consent -> {
+                        if (askConsent) _consent.value = access.intent
+                        SyncState.NeedsConsent(email)
+                    }
+                    is Access.Granted -> {
+                        account.email = email
+                        try {
+                            DriveSync(Drive(access.token), store).run()
+                        } catch (e: HttpStatusException) {
+                            // Token vencido: descarta e tenta uma única vez com um novo.
+                            if (e.code != 401) throw e
+                            account.forgetToken(access.token)
+                            val renewed = account.authorize(email) as? Access.Granted ?: throw e
+                            DriveSync(Drive(renewed.token), store).run()
+                        }
+                        SyncState.Synced(email)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                Log.w("Bookie", "Login recusado", e)
+                // Sem internet é passageiro; o resto indica que o Google recusou o app.
+                if (e.statusCode == CommonStatusCodes.NETWORK_ERROR) SyncState.Failed(email)
+                else SyncState.Failed(email, refused = true)
+            } catch (e: Exception) {
+                Log.w("Bookie", "Falha ao sincronizar", e)
+                SyncState.Failed(email, refused = (e as? HttpStatusException)?.code == 403)
+            }
+            // A pessoa pode ter saído da conta enquanto sincronizava.
+            if (_sync.value is SyncState.Syncing) _sync.value = result
+        }
+        viewModelScope.launch { saveCovers() }
+    }
 
     // Busca
 

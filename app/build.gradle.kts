@@ -14,7 +14,7 @@ if (localAppData != null && rootDir.path.any { it.code > 127 }) {
 }
 
 // No GitHub a versão vem do workflow; localmente vale o padrão abaixo.
-val appVersion = System.getenv("BOOKIE_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.0.0"
+val appVersion = System.getenv("BOOKIE_VERSION_NAME")?.takeIf { it.isNotBlank() } ?: "1.1.0"
 val versionParts = appVersion.split(".").map { it.toInt() }
 
 // Assinatura: variáveis de ambiente no GitHub, keystore.properties no computador.
@@ -97,9 +97,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.android.gms:play-services-auth:21.5.1")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20240303")
 }

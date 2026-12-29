@@ -3,6 +3,7 @@ package com.luizfelipe.bookie
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.BookJson
 import com.luizfelipe.bookie.data.Comment
+import com.luizfelipe.bookie.data.Library
 import com.luizfelipe.bookie.data.ReadingStatus
 import com.luizfelipe.bookie.search.BookSearch
 import com.luizfelipe.bookie.search.FoundBook
@@ -28,7 +29,8 @@ class BookieTest {
             ),
             Book(id = "2", title = "Sem nada", author = ""),
         )
-        assertEquals(books, BookJson.decode(BookJson.encode(books)))
+        val library = Library(books, mapOf("x" to 5L))
+        assertEquals(library, BookJson.decode(BookJson.encode(library)))
     }
 
     @Test

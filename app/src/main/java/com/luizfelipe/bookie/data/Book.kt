@@ -13,6 +13,7 @@ data class Comment(
     val id: String,
     val text: String,
     val createdAt: Long,
+    val updatedAt: Long = createdAt,
 )
 
 data class Book(
@@ -27,17 +28,33 @@ data class Book(
     val rating: Float = 0f,
     val comments: List<Comment> = emptyList(),
     val addedAt: Long = 0L,
+    /** Última mudança feita pela pessoa; decide quem vence ao sincronizar. */
+    val updatedAt: Long = addedAt,
+    /** A capa veio da galeria, então não dá para baixar de novo por uma URL. */
+    val ownCover: Boolean = false,
+)
+
+data class Library(
+    val books: List<Book> = emptyList(),
+    /** Ids de livros e comentários apagados e quando, para não voltarem ao sincronizar. */
+    val deleted: Map<String, Long> = emptyMap(),
 )
 
 object BookJson {
-    fun encode(books: List<Book>): String = JSONObject()
-        .put("version", 1)
-        .put("books", JSONArray().apply { books.forEach { put(encodeBook(it)) } })
+    fun encode(library: Library): String = JSONObject()
+        .put("version", 2)
+        .put("books", JSONArray().apply { library.books.forEach { put(encodeBook(it)) } })
+        .put("deleted", JSONObject().apply { library.deleted.forEach { (id, time) -> put(id, time) } })
         .toString()
 
-    fun decode(json: String): List<Book> {
-        val array = JSONObject(json).getJSONArray("books")
-        return List(array.length()) { decodeBook(array.getJSONObject(it)) }
+    fun decode(json: String): Library {
+        val root = JSONObject(json)
+        val array = root.getJSONArray("books")
+        val deleted = root.optJSONObject("deleted") ?: JSONObject()
+        return Library(
+            books = List(array.length()) { decodeBook(array.getJSONObject(it)) },
+            deleted = deleted.keys().asSequence().associateWith { deleted.getLong(it) },
+        )
     }
 
     private fun encodeBook(book: Book) = JSONObject()
@@ -49,6 +66,8 @@ object BookJson {
         .put("status", book.status.name)
         .put("rating", book.rating.toDouble())
         .put("addedAt", book.addedAt)
+        .put("updatedAt", book.updatedAt)
+        .put("ownCover", book.ownCover)
         .put(
             "comments",
             JSONArray().apply {
@@ -58,6 +77,7 @@ object BookJson {
                             .put("id", it.id)
                             .put("text", it.text)
                             .put("createdAt", it.createdAt)
+                            .put("updatedAt", it.updatedAt)
                     )
                 }
             },
@@ -75,9 +95,12 @@ object BookJson {
                 ?: ReadingStatus.WANT,
             rating = json.optDouble("rating", 0.0).toFloat().coerceIn(0f, 5f),
             addedAt = json.optLong("addedAt"),
+            updatedAt = json.optLong("updatedAt", json.optLong("addedAt")),
+            ownCover = json.optBoolean("ownCover", json.optString("coverPath").startsWith("my_covers/")),
             comments = List(comments.length()) {
                 val item = comments.getJSONObject(it)
-                Comment(item.getString("id"), item.getString("text"), item.optLong("createdAt"))
+                val created = item.optLong("createdAt")
+                Comment(item.getString("id"), item.getString("text"), created, item.optLong("updatedAt", created))
             },
         )
     }

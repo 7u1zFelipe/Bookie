@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Badge
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luizfelipe.bookie.BookieViewModel
+import com.luizfelipe.bookie.SyncState
 import com.luizfelipe.bookie.UpdateState
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.ReadingStatus
@@ -60,6 +62,8 @@ fun ShelfScreen(
 ) {
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
     val update by model.update.collectAsStateWithLifecycle()
+    val sync by model.sync.collectAsStateWithLifecycle()
+    val syncProblem = sync is SyncState.Failed || sync is SyncState.NeedsConsent
     val hasUpdate = update is UpdateState.Available || update is UpdateState.Ready
 
     Box(Modifier.fillMaxSize()) {
@@ -83,6 +87,11 @@ fun ShelfScreen(
                         },
                         style = MaterialTheme.typography.titleSmall,
                     )
+                }
+                IconButton(onClick = model::openAccountDialog) {
+                    BadgedBox(badge = { if (syncProblem) Badge(containerColor = Pink.Berry) }) {
+                        Icon(Icons.Rounded.AccountCircle, "Sua conta", tint = Pink.Berry)
+                    }
                 }
                 IconButton(onClick = model::openUpdateDialog) {
                     BadgedBox(badge = { if (hasUpdate) Badge(containerColor = Pink.Berry) }) {
