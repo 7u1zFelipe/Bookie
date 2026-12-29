@@ -21,6 +21,8 @@ import com.luizfelipe.bookie.BookieViewModel
 
 private const val SHELF = "shelf"
 private const val SEARCH = "search"
+private const val PROFILE = "profile"
+private const val AVATAR = "avatar"
 private const val BOOK = "book:"
 
 @Composable
@@ -36,7 +38,7 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
         model.clearSearch()
     }
 
-    BackHandler(enabled = screen != SHELF) { goHome() }
+    BackHandler(enabled = screen != SHELF && screen != AVATAR) { goHome() }
 
     Box(Modifier.fillMaxSize().background(Pink.Blush)) {
         AnimatedContent(
@@ -50,6 +52,7 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
                         model = model,
                         books = books,
                         onAdd = { screen = SEARCH },
+                        onProfile = { screen = PROFILE },
                         onOpen = { screen = BOOK + it },
                     )
 
@@ -60,6 +63,19 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
                         onOpen = { screen = BOOK + it },
                     )
 
+                    target == PROFILE -> ProfileScreen(
+                        model = model,
+                        books = books.orEmpty(),
+                        onBack = ::goHome,
+                        onEditAvatar = {
+                            // O rascunho anterior não volta: o editor abre com o que está salvo.
+                            saved.removeState(AVATAR)
+                            screen = AVATAR
+                        },
+                    )
+
+                    target == AVATAR -> AvatarEditor(model = model, onClose = { screen = PROFILE })
+
                     else -> books?.find { it.id == target.removePrefix(BOOK) }?.let { book ->
                         BookScreen(model = model, book = book, onBack = ::goHome)
                     }
@@ -67,6 +83,5 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
             }
         }
         UpdateDialog(model)
-        AccountDialog(model)
     }
 }

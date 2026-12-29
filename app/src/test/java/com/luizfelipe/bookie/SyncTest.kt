@@ -4,6 +4,7 @@ import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.BookJson
 import com.luizfelipe.bookie.data.Comment
 import com.luizfelipe.bookie.data.Library
+import com.luizfelipe.bookie.data.Profile
 import com.luizfelipe.bookie.sync.Drive
 import com.luizfelipe.bookie.sync.DriveFile
 import com.luizfelipe.bookie.sync.mergeLibraries
@@ -63,6 +64,16 @@ class SyncTest {
         val merged = merge(a, b).books.single()
         assertEquals(4f, merged.rating)
         assertEquals(1, merged.comments.size)
+    }
+
+    @Test
+    fun `vale o perfil mudado por ultimo e um aparelho sem perfil nao apaga o outro`() {
+        val old = Library(profile = Profile("Ana", mapOf("hair" to "liso"), updatedAt = 3))
+        val new = Library(profile = Profile("Bia", photoId = "p", usePhoto = true, updatedAt = 8))
+        assertEquals("Bia", merge(old, new).profile?.name)
+        assertEquals("Ana", merge(old, Library()).profile?.name)
+        assertEquals(new, BookJson.decode(BookJson.encode(new)))
+        assertEquals(old, BookJson.decode(BookJson.encode(old)))
     }
 
     @Test

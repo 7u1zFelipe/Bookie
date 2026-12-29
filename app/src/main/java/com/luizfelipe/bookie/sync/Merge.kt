@@ -3,6 +3,7 @@ package com.luizfelipe.bookie.sync
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.Comment
 import com.luizfelipe.bookie.data.Library
+import com.luizfelipe.bookie.data.Profile
 import com.luizfelipe.bookie.search.bookKey
 
 /**
@@ -45,6 +46,8 @@ fun mergeLibraries(local: Library, remote: Library): Library {
             .map { book -> book.copy(comments = book.comments.filterNot { it.id in deleted }) }
             .sortedWith(compareByDescending<Book> { it.addedAt }.thenBy { it.id }),
         deleted = deleted,
+        profile = listOfNotNull(local.profile, remote.profile)
+            .maxWithOrNull(compareBy<Profile> { it.updatedAt }.thenBy { it.toString() }),
     )
 }
 

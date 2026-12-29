@@ -78,6 +78,10 @@ class BookStore(private val context: Context) {
         )
     }
 
+    suspend fun updateProfile(transform: (Profile) -> Profile) = edit {
+        it.copy(profile = transform(it.profile ?: Profile()).copy(updatedAt = now()))
+    }
+
     /** Junta o que veio da nuvem com o que está aqui e devolve o resultado. */
     suspend fun merge(remote: Library): Library = change { mergeLibraries(it, remote) }
 
@@ -133,7 +137,17 @@ class BookStore(private val context: Context) {
     }
 
     /** Copia uma imagem da galeria, reduzida, e devolve o caminho relativo. */
-    suspend fun importCover(uri: Uri): String = withContext(Dispatchers.IO) {
+    suspend fun importCover(uri: Uri): String = OWN + importImage(uri) + ".jpg"
+
+    /** Troca a foto do perfil e apaga a anterior. */
+    suspend fun importProfilePhoto(uri: Uri) {
+        val id = importImage(uri)
+        val old = library.value?.profile?.photoId
+        updateProfile { it.copy(photoId = id, usePhoto = true) }
+        withContext(Dispatchers.IO) { old?.let { ownImage(it).delete() } }
+    }
+
+    private suspend fun importImage(uri: Uri): String = withContext(Dispatchers.IO) {
         val bitmap = if (Build.VERSION.SDK_INT >= 28) {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -155,28 +169,34 @@ class BookStore(private val context: Context) {
                 full
             }
         }
-        val path = "my_covers/${UUID.randomUUID()}.jpg"
-        val target = File(context.filesDir, path)
+        val id = UUID.randomUUID().toString()
+        val target = ownImage(id)
         target.parentFile?.mkdirs()
         target.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-        path
+        id
     }
 
     /** Guarda uma capa da galeria que veio da nuvem. */
     suspend fun saveOwnCover(id: String, bytes: ByteArray) {
-        val path = "my_covers/${UUID.randomUUID()}.jpg"
-        withContext(Dispatchers.IO) {
-            val target = File(context.filesDir, path)
-            target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
-        }
-        setCoverPath(id, path)
+        val image = UUID.randomUUID().toString()
+        saveOwnImage(image, bytes)
+        setCoverPath(id, "$OWN$image.jpg")
     }
+
+    suspend fun saveOwnImage(id: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val target = ownImage(id)
+        target.parentFile?.mkdirs()
+        target.writeBytes(bytes)
+    }
+
+    /** Imagem escolhida na galeria: capa própria ou foto do perfil. */
+    fun ownImage(id: String) = File(context.filesDir, "$OWN$id.jpg")
 
     fun coverFile(book: Book): File? =
         book.coverPath?.let { File(context.filesDir, it) }?.takeIf { it.exists() }
 
     private companion object {
+        const val OWN = "my_covers/"
         const val MAX_COVER_SIZE = 900f
     }
 }
