@@ -67,5 +67,6 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
             }
         }
         UpdateDialog(model)
+        AccountDialog(model)
     }
 }

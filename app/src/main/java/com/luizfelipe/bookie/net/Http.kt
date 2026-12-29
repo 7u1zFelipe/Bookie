@@ -56,8 +56,14 @@ object Http {
             }
         }
 
-    private suspend fun execute(url: String): Response {
-        val request = Request.Builder().url(url).header("User-Agent", "Bookie-Android").build()
+    suspend fun send(request: Request): ByteArray = withContext(Dispatchers.IO) {
+        execute(request).use { it.body!!.bytes() }
+    }
+
+    private suspend fun execute(url: String): Response =
+        execute(Request.Builder().url(url).header("User-Agent", "Bookie-Android").build())
+
+    private suspend fun execute(request: Request): Response {
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
             response.close()
