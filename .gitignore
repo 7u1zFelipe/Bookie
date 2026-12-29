@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+.DS_Store
+local.properties
+
+# Chave de assinatura: nunca enviar ao GitHub
+keystore/
+*.jks
+*.keystore
+keystore.properties
+
+# APKs prontos ficam nas Releases
+apk/
+*.apk

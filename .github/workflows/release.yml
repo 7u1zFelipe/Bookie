@@ -1,0 +1,89 @@
+name: Publicar versão
+
+# Cada envio para a main vira uma versão nova, que o app encontra sozinho.
+# Para não publicar, coloque [skip release] na mensagem do commit.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão (ex.: 1.1.0). Vazio: soma 1 na última.'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip release]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Definir versão e novidades
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          LATEST=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          if [[ -n "$REQUESTED" ]]; then
+            VERSION="${REQUESTED#v}"
+          elif [[ -z "$LATEST" ]]; then
+            VERSION="1.0.0"
+          else
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+            VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Versão inválida: $VERSION"; exit 1
+          fi
+          git log ${LATEST:+$LATEST..HEAD} --no-merges --pretty='- %s' > notes.txt
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Preparar chave de assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BOOKIE_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$KEYSTORE_BASE64" ]]; then
+            echo "::error::Falta o segredo BOOKIE_KEYSTORE_BASE64"; exit 1
+          fi
+          mkdir -p keystore
+          echo "$KEYSTORE_BASE64" | base64 --decode > keystore/bookie-release.jks
+
+      - name: Testar e compilar
+        env:
+          BOOKIE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          BOOKIE_KEYSTORE_PATH: keystore/bookie-release.jks
+          BOOKIE_KEYSTORE_PASSWORD: ${{ secrets.BOOKIE_KEYSTORE_PASSWORD }}
+          BOOKIE_KEY_ALIAS: bookie
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify app/build/outputs/apk/release/app-release.apk
+          cp app/build/outputs/apk/release/app-release.apk "Bookie-v$BOOKIE_VERSION_NAME.apk"
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          gh release create "v$VERSION" "Bookie-v$VERSION.apk" \
+            --target "$GITHUB_SHA" --title "Bookie $VERSION" --notes-file notes.txt --latest
