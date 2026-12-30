@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,11 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -89,7 +84,6 @@ fun ProfilePicture(model: BookieViewModel, profile: Profile?, size: Dp, descript
 fun ProfileScreen(
     model: BookieViewModel,
     books: List<Book>,
-    onBack: () -> Unit,
     onEditAvatar: () -> Unit,
     onRetrospective: (year: Int) -> Unit,
 ) {
@@ -102,17 +96,17 @@ fun ProfileScreen(
     fun pickPhoto() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
 
     Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding(),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth().height(250.dp).gingham())
-            Row(Modifier.statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar", tint = Pink.Berry)
-                }
-                Text("Seu perfil", style = MaterialTheme.typography.headlineSmall, color = Pink.Berry)
-            }
+            Text(
+                "Seu perfil",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Pink.Berry,
+                modifier = Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+            )
             Box(
                 Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 64.dp).height(300.dp),
                 contentAlignment = Alignment.Center,

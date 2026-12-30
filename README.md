@@ -2,13 +2,14 @@
 
 Uma estante de livros cor-de-rosa para Android.
 
+- **Menu inferior:** Estante, Bonequinha e Perfil sempre à mão.
 - **Busca com capa:** digite o nome do livro e ele aparece com capa, autoria e ano.
 - **Notas:** de meio a cinco corações.
 - **Comentários:** quantos quiser por livro, com data.
 - **Estante:** separe em Quero ler, Lendo e Lido.
 - **Por ano:** veja separados os livros lidos em 2026, 2025 e assim por diante.
 - **Perfil:** nome e uma foto da galeria ou a sua bonequinha.
-- **Bonequinha:** monte uma personagem 2D escolhendo rosto, cabelo, roupas, sapatos, acessórios, cores, estampas e fundo.
+- **Bonequinha:** monte uma personagem 2D escolhendo rosto, cabelo, roupas, sapatos, acessórios, cores, estampas e fundo. Cada mudança é salva na hora e dá para desfazer.
 - **Retrospectiva do ano:** os livros lidos, o favorito, a autoria mais lida e a nota média, com um cartão para compartilhar como imagem.
 - **Conta Google (opcional):** guarda a estante e o perfil no Drive da própria pessoa e a traz de volta em outro celular.
 - **Atualizações:** o app avisa quando há versão nova e instala por cima, sem perder os livros.

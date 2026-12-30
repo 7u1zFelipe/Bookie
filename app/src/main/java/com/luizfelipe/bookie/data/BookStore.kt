@@ -79,7 +79,9 @@ class BookStore(private val context: Context) {
     }
 
     suspend fun updateProfile(transform: (Profile) -> Profile) = edit {
-        it.copy(profile = transform(it.profile ?: Profile()).copy(updatedAt = now()))
+        val current = it.profile ?: Profile()
+        val updated = transform(current)
+        if (updated == current) it else it.copy(profile = updated.copy(updatedAt = now()))
     }
 
     /** Junta o que veio da nuvem com o que está aqui e devolve o resultado. */
@@ -95,8 +97,9 @@ class BookStore(private val context: Context) {
     private fun now() = System.currentTimeMillis()
 
     private suspend fun edit(transform: (Library) -> Library) {
-        change(transform)
-        _edits.tryEmit(Unit)
+        var changed = false
+        change { library -> transform(library).also { changed = it != library } }
+        if (changed) _edits.tryEmit(Unit)
     }
 
     private suspend fun change(transform: (Library) -> Library): Library {

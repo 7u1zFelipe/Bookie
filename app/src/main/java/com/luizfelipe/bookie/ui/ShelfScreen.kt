@@ -4,16 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -22,8 +19,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
@@ -57,7 +54,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luizfelipe.bookie.BookieViewModel
-import com.luizfelipe.bookie.SyncState
 import com.luizfelipe.bookie.UpdateState
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.ReadingStatus
@@ -70,28 +66,26 @@ fun ShelfScreen(
     model: BookieViewModel,
     books: List<Book>?,
     onAdd: () -> Unit,
-    onProfile: () -> Unit,
     onOpen: (String) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf<ReadingStatus?>(null) }
     val update by model.update.collectAsStateWithLifecycle()
     val order by model.order.collectAsStateWithLifecycle()
-    val profile by model.profile.collectAsStateWithLifecycle()
-    val sync by model.sync.collectAsStateWithLifecycle()
-    val syncProblem = sync is SyncState.Failed || sync is SyncState.NeedsConsent
     val hasUpdate = update is UpdateState.Available || update is UpdateState.Ready
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Com o celular deitado, o topo encolhe para sobrar espaço para os livros.
+        val short = maxWidth > maxHeight && maxHeight < 480.dp
         Column(Modifier.fillMaxSize()) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .gingham()
                     .statusBarsPadding()
-                    .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 30.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = if (short) 2.dp else 12.dp, bottom = if (short) 16.dp else 30.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Mascot(60.dp)
+                Mascot(if (short) 44.dp else 60.dp)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("Bookie", style = MaterialTheme.typography.headlineLarge, color = Pink.Berry)
                     Text(
@@ -102,15 +96,6 @@ fun ShelfScreen(
                         },
                         style = MaterialTheme.typography.titleSmall,
                     )
-                }
-                IconButton(onClick = onProfile) {
-                    BadgedBox(badge = { if (syncProblem) Badge(containerColor = Pink.Berry) }) {
-                        if (profile == null) {
-                            Icon(Icons.Rounded.AccountCircle, "Seu perfil", tint = Pink.Berry)
-                        } else {
-                            ProfilePicture(model, profile, 40.dp, description = "Seu perfil")
-                        }
-                    }
                 }
                 IconButton(onClick = model::openUpdateDialog) {
                     BadgedBox(badge = { if (hasUpdate) Badge(containerColor = Pink.Berry) }) {
@@ -124,8 +109,15 @@ fun ShelfScreen(
                 books.isEmpty() -> EmptyShelf(onAdd)
                 else -> {
                     val visible = if (filter == null) books else books.filter { it.status == filter }
-                    Filters(books, filter) { filter = it }
-                    OrderMenu(order, model::setOrder)
+                    if (short) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { Filters(books, filter) { filter = it } }
+                            OrderMenu(order, model::setOrder)
+                        }
+                    } else {
+                        Filters(books, filter) { filter = it }
+                        OrderMenu(order, model::setOrder)
+                    }
                     if (visible.isEmpty()) {
                         Text(
                             "Nenhum livro marcado como “${filter?.label}” ainda.",
@@ -148,7 +140,9 @@ fun ShelfScreen(
                 containerColor = Pink.Berry,
                 contentColor = Pink.Milk,
                 shape = RoundedCornerShape(50),
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                modifier = Modifier
+                    .align(if (short) Alignment.BottomEnd else Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             )
         }
     }
@@ -219,10 +213,9 @@ fun PinkChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun BookGrid(model: BookieViewModel, groups: List<ShelfGroup>, onOpen: (String) -> Unit) {
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyVerticalGrid(
         columns = GridCells.Adaptive(100.dp),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = bottom + 96.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = Modifier.fillMaxSize(),
@@ -273,7 +266,7 @@ private fun BookGrid(model: BookieViewModel, groups: List<ShelfGroup>, onOpen: (
 @Composable
 private fun EmptyShelf(onAdd: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().navigationBarsPadding().padding(horizontal = 36.dp).padding(bottom = 60.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 36.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

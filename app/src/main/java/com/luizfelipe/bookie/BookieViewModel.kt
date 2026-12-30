@@ -10,6 +10,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
+import com.luizfelipe.bookie.avatar.Avatar
+import com.luizfelipe.bookie.avatar.AvatarHistory
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.BookStore
 import com.luizfelipe.bookie.data.Comment
@@ -37,11 +39,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface SearchState {
     data object Idle : SearchState
@@ -87,6 +91,14 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
         .map { it?.profile }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val avatarHistory = AvatarHistory()
+    val canUndoAvatar: StateFlow<Boolean> = avatarHistory.steps
+        .map { it.isNotEmpty() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Se a bonequinha está aberta na tela. */
+    private val editingAvatar = MutableStateFlow(false)
+
     private val account = GoogleAccount(application)
     private val syncMutex = Mutex()
 
@@ -121,6 +133,8 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             store.edits.collectLatest {
                 delay(2_000)
+                // Cada toque na bonequinha é uma edição: espera a pessoa sair dela ou parar um pouco.
+                withTimeoutOrNull(28_000) { editingAvatar.first { !it } }
                 // Em outra corrotina, para uma nova edição não cortar um envio no meio.
                 viewModelScope.launch { account.email?.let { syncNow(it, askConsent = false) } }
             }
@@ -216,6 +230,15 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateProfile(transform: (Profile) -> Profile) {
         viewModelScope.launch { store.updateProfile(transform) }
+    }
+
+    /** Salva na hora, sem mexer na escolha entre foto e bonequinha. */
+    fun editAvatar(transform: (Avatar) -> Avatar) = updateProfile { avatarHistory.edit(it, transform) }
+
+    fun undoAvatar() = updateProfile(avatarHistory::undo)
+
+    fun setEditingAvatar(editing: Boolean) {
+        editingAvatar.value = editing
     }
 
     fun setPhoto(uri: Uri) {

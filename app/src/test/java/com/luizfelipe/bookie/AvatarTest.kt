@@ -1,7 +1,9 @@
 package com.luizfelipe.bookie
 
 import com.luizfelipe.bookie.avatar.Avatar
+import com.luizfelipe.bookie.avatar.AvatarHistory
 import com.luizfelipe.bookie.avatar.Part
+import com.luizfelipe.bookie.data.Profile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,6 +37,20 @@ class AvatarTest {
     @Test
     fun `franja acompanha a cor do cabelo`() {
         assertEquals("FFC2D6", Avatar().withColor(Part.FRINGE, "FFC2D6").colorHex(Part.HAIR))
+    }
+
+    @Test
+    fun `desfazer volta uma mudanca por vez e a foto continua escolhida`() {
+        val history = AvatarHistory()
+        val start = Profile(name = "Ana", photoId = "foto", usePhoto = true)
+        val bob = history.edit(start) { it.withChoice(Part.HAIR, "chanel") }
+        val hat = history.edit(bob) { it.withChoice(Part.HEADWEAR, "boina") }
+        assertTrue(hat.usePhoto)
+        // Repetir a mesma escolha não vira um passo para desfazer.
+        assertEquals(hat, history.edit(hat) { it.withChoice(Part.HEADWEAR, "boina") })
+        assertEquals(bob, history.undo(hat))
+        assertEquals(start, history.undo(bob))
+        assertEquals(start, history.undo(start))
     }
 
     @Test
