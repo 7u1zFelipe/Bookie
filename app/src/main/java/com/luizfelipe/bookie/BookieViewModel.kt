@@ -132,6 +132,9 @@ class BookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun coverModel(book: Book): Any? = store.coverFile(book) ?: book.coverUrl
 
+    /** Só a capa que já está no aparelho, sem recorrer à internet. */
+    fun savedCover(book: Book): File? = store.coverFile(book)
+
     fun addFound(found: FoundBook): String {
         val book = Book(
             id = UUID.randomUUID().toString(),

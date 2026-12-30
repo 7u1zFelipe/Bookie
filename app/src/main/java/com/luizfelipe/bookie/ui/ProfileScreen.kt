@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +59,7 @@ import com.luizfelipe.bookie.avatar.drawAvatar
 import com.luizfelipe.bookie.data.Book
 import com.luizfelipe.bookie.data.Profile
 import com.luizfelipe.bookie.data.ReadingStatus
+import com.luizfelipe.bookie.data.retrospectiveYears
 import java.time.Year
 
 private val Portrait = Rect(74f, -30f, 326f, 222f)
@@ -83,7 +86,13 @@ fun ProfilePicture(model: BookieViewModel, profile: Profile?, size: Dp, descript
 }
 
 @Composable
-fun ProfileScreen(model: BookieViewModel, books: List<Book>, onBack: () -> Unit, onEditAvatar: () -> Unit) {
+fun ProfileScreen(
+    model: BookieViewModel,
+    books: List<Book>,
+    onBack: () -> Unit,
+    onEditAvatar: () -> Unit,
+    onRetrospective: (year: Int) -> Unit,
+) {
     val profile by model.profile.collectAsStateWithLifecycle()
     val avatar = remember(profile?.avatar) { Avatar(profile?.avatar.orEmpty()) }
     val usePhoto = profile?.usePhoto == true
@@ -159,7 +168,21 @@ fun ProfileScreen(model: BookieViewModel, books: List<Book>, onBack: () -> Unit,
                 modifier = Modifier.fillMaxWidth(),
             )
             ReadingSummary(books)
+            RetrospectiveButtons(books, onRetrospective)
             AccountSection(model)
+        }
+    }
+}
+
+@Composable
+private fun RetrospectiveButtons(books: List<Book>, onOpen: (year: Int) -> Unit) {
+    val years = retrospectiveYears(books, Year.now().value)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Button(onClick = { onOpen(years.first()) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Minha retrospectiva ${years.first()}", textAlign = TextAlign.Center)
+        }
+        years.drop(1).forEach { year ->
+            TextButton(onClick = { onOpen(year) }) { Text("Ver a de $year") }
         }
     }
 }

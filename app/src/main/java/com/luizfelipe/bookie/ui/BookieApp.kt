@@ -24,6 +24,7 @@ private const val SEARCH = "search"
 private const val PROFILE = "profile"
 private const val AVATAR = "avatar"
 private const val BOOK = "book:"
+private const val RETROSPECTIVE = "retrospective:"
 
 @Composable
 fun BookieApp(model: BookieViewModel = viewModel()) {
@@ -38,7 +39,9 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
         model.clearSearch()
     }
 
-    BackHandler(enabled = screen != SHELF && screen != AVATAR) { goHome() }
+    BackHandler(enabled = screen != SHELF && screen != AVATAR) {
+        if (screen.startsWith(RETROSPECTIVE)) screen = PROFILE else goHome()
+    }
 
     Box(Modifier.fillMaxSize().background(Pink.Blush)) {
         AnimatedContent(
@@ -72,9 +75,23 @@ fun BookieApp(model: BookieViewModel = viewModel()) {
                             saved.removeState(AVATAR)
                             screen = AVATAR
                         },
+                        onRetrospective = { year ->
+                            // Abre sempre da primeira tela.
+                            saved.removeState(RETROSPECTIVE + year)
+                            screen = RETROSPECTIVE + year
+                        },
                     )
 
                     target == AVATAR -> AvatarEditor(model = model, onClose = { screen = PROFILE })
+
+                    target.startsWith(RETROSPECTIVE) -> books?.let {
+                        RetrospectiveScreen(
+                            model = model,
+                            books = it,
+                            year = target.removePrefix(RETROSPECTIVE).toInt(),
+                            onClose = { screen = PROFILE },
+                        )
+                    }
 
                     else -> books?.find { it.id == target.removePrefix(BOOK) }?.let { book ->
                         BookScreen(model = model, book = book, onBack = ::goHome)
